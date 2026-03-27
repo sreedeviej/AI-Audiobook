@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheedhu's AI Audiobook</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .upload-section {
+            margin-bottom: 30px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input[type="file"],
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 15px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="file"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .audio-section {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #eee;
+        }
+        
+        .audio-player {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        
+        audio {
+            width: 100%;
+            height: 40px;
+            border-radius: 5px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+        
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sheedhu's AI Audiobook</h1>
+        <p class="subtitle">Upload a PDF or Image and convert it to audio</p>
+        
+        <div class="status" id="status"></div>
+        
+        <div class="upload-section">
+            <label for="file">Upload File (PDF, Image, or Text)</label>
+            <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,.txt">
+            
+            <label for="mode">Conversion Mode</label>
+            <select id="mode">
+                <option value="normal">Normal (Full Text)</option>
+                <option value="story">Story Mode (Emotion Detection)</option>
+            </select>
+            
+            <button onclick="uploadFile()">Convert to Audio</button>
+            <div class="loading" id="loading">
+                <span class="spinner"></span>Processing...
+            </div>
+        </div>
+        
+        <div class="audio-section" id="audioSection" style="display: none;">
+            <h3>Audio Output</h3>
+            <div id="audioContainer"></div>
+        </div>
+    </div>
+    
+    <script>
+        async function uploadFile() {
+            const fileInput = document.getElementById('file');
+            const mode = document.getElementById('mode').value;
+            const status = document.getElementById('status');
+            const loading = document.getElementById('loading');
+            
+            if (!fileInput.files.length) {
+                showStatus('Please select a file', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('mode', mode);
+            
+            showStatus('', 'info');
+            loading.style.display = 'block';
+            
+            try {
+                const response = await fetch('http://localhost:8000/upload/?mode=' + mode, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                loading.style.display = 'none';
+                
+                if (data.error) {
+                    showStatus('Error: ' + data.error, 'error');
+                    return;
+                }
+                
+                displayAudio(data);
+                const fileSize = (fileInput.files[0].size / 1024 / 1024).toFixed(2);
+                showStatus(`✅ Quick preview generated! File: ${fileSize}MB | Language: ${data.language_name}`, 'success');
+                
+            } catch (error) {
+                loading.style.display = 'none';
+                showStatus('Error: ' + error.message, 'error');
+            }
+        }
+        
+        function displayAudio(data) {
+            const audioSection = document.getElementById('audioSection');
+            const audioContainer = document.getElementById('audioContainer');
+            audioContainer.innerHTML = '';
+            
+            // Add language and file info
+            if (data.language_name) {
+                const langInfo = document.createElement('div');
+                langInfo.style.cssText = 'background: #e3f2fd; padding: 10px; border-radius: 5px; margin-bottom: 10px; color: #1565c0; font-weight: 500; font-size: 14px;';
+                langInfo.innerHTML = `<strong>${data.language_name}</strong> | ${data.processed_chars} of ${data.total_chars} characters processed`;
+                audioContainer.appendChild(langInfo);
+            }
+            
+            // Add note if preview
+            if (data.note) {
+                const noteDiv = document.createElement('div');
+                noteDiv.style.cssText = 'background: #fff3e0; padding: 8px; border-radius: 5px; margin-bottom: 15px; color: #e65100; font-size: 13px; border-left: 3px solid #ff9800;';
+                noteDiv.innerHTML = `<strong>Note:</strong> ${data.note}`;
+                audioContainer.appendChild(noteDiv);
+            }
+            
+            if (data.mode === 'normal' && data.audio_url) {
+                const div = document.createElement('div');
+                div.className = 'audio-player';
+                div.innerHTML = `
+                    <p><strong>Audio Preview</strong></p>
+                    <audio controls>
+                        <source src="http://localhost:8000${data.audio_url}" type="audio/mpeg">
+                        Your browser does not support the audio element.
+                    </audio>
+                `;
+                audioContainer.appendChild(div);
+            } else if (data.mode === 'story' && data.audio_urls) {
+                const storyInfo = document.createElement('div');
+                storyInfo.style.cssText = 'background: #f3e5f5; padding: 10px; border-radius: 5px; margin-bottom: 15px; color: #6a1b9a; font-weight: 500;';
+                storyInfo.innerHTML = `${data.sentence_count} sentence(s) analyzed`;
+                audioContainer.appendChild(storyInfo);
+                
+                data.audio_urls.forEach((url, index) => {
+                    const emotion = data.emotions && data.emotions[index] ? data.emotions[index] : 'unknown';
+                    const div = document.createElement('div');
+                    div.className = 'audio-player';
+                    div.innerHTML = `
+                        <p><strong>Part ${index + 1}</strong> - <span style="background: #f0f0f0; padding: 2px 8px; border-radius: 4px; font-weight: bold;">${emotion.toUpperCase()}</span></p>
+                        <audio controls>
+                            <source src="http://localhost:8000${url}" type="audio/mpeg">
+                            Your browser does not support the audio element.
+                        </audio>
+                    `;
+                    audioContainer.appendChild(div);
+                });
+            }
+            
+            audioSection.style.display = 'block';
+        }
+        
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = type ? `status ${type}` : 'status';
+        }
+        
+        // Allow Enter key to upload
+        document.getElementById('file').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') uploadFile();
+        });
+    </script>
+</body>
+</html>
